@@ -4,10 +4,20 @@
 [Enhanced Edition](https://enhanced.townofsilenthill.com/SH2/)'s fixes and HD packs, touch controls and 60 fps.
 GitHub builds it for you, for free, and you can do it all from your phone.
 
+<p align="center"><img src="docs/screenshots/restroom-mirror-james.jpg" alt="James, seen from behind, stands at a grimy mirror in a filthy, tiled public restroom, his tired face reflected." width="100%"></p>
+
+<p align="center">
+<img src="docs/screenshots/cutscene-lake-overlook.jpg" alt="James steps out of the shabby restroom building onto the overlook, a grey lake and misty wooded hills behind him." width="49%">
+<img src="docs/screenshots/parking-lot-trail-sign.jpg" alt="James walks along a low stone wall at the end of the parking lot, past a purple road sign, tall pines and the lake beyond." width="49%">
+<img src="docs/screenshots/restroom-wide-view.jpg" alt="A low view down the dirty restroom past a row of stained urinals, James walking toward the doorway at the far end." width="49%">
+<img src="docs/screenshots/forest-trail-fog-trees.jpg" alt="James walks up a dirt trail between tall pines that fade into thick grey fog." width="49%">
+</p>
+
+<sub>Real screenshots: this port running the PC game's files on a computer, so they show the game without the touch buttons. All are from the opening of the game.</sub>
+
 <p align="center"><img src="docs/screenshots/touch-controls.jpg" alt="The touch controls: a move stick under the left thumb, FIRE, AIM and ACTION at the bottom right, MAP, ITEMS and the flashlight at the top left, and the settings tray open under MENU" width="100%"></p>
 
-<sub>The touch controls with the settings tray open, drawn by the port's own code on a plain background (not a
-picture of the game). In the game they sit over the picture. Screenshots from an iPhone are coming soon.</sub>
+<sub>The touch controls with the settings tray open, drawn by the port's own code on a plain background. In the game they sit over the picture.</sub>
 
 **[Make it now](#make-it)** · [What you need](#what-you-need) · [Installing](#installing) · [Playing](#playing)
 
