@@ -105,22 +105,65 @@ jobs:
           set -o pipefail
           WANT="ee_exe ee_essentials img_pack audio_pack credits"
           [ "$HD_MOVIES" = yes ] && WANT="$WANT fmv_pack"
-          CSV_URL=$(curl -fsSL https://raw.githubusercontent.com/elishacloud/Silent-Hill-2-Enhancements/master/Resources/webcsv.url | tr -d '\r\n ')
-          curl -fsSL "$CSV_URL" | tr -d '\r' > sh2ee.csv
+          # The versions the port was made and tested with (id|version|url|sha256), so a build never depends on
+          # what the Enhanced Edition's list says today. The exe must be exactly this one (EXE_SHA1): the port
+          # turns its code into C, so a newer exe can't be used until the port is updated for it. The other
+          # packs are only game data: a newer one from the list is used (the pinned one if it won't download).
+          PINNED="ee_exe|1.0.4GB|https://files.townofsilenthill.com/SH2EE/packages/SH2EE_Enhanced_EXE_NA_v1.0.4GB.zip|5cf3bca870545db6f31b56da2c511c6ffcdd2a82fcf4462471d47b700aa84376
+          ee_essentials|1.3.1|https://files.townofsilenthill.com/SH2EE/packages/SH2EE_Essential_Files_1.3.1.zip|885de1ffb232c5632b21da49e1473baa6fcc285a5b4735beda1005b8905ddd14
+          img_pack|1.2.0|https://files.townofsilenthill.com/SH2EE/packages/SH2EE_Image_Enhancement_Pack_1.2.0.zip|2093d43a2727bbd26b37ed29fef7cecf8e5445bfa37f31d0e942f1961ca766ff
+          audio_pack|2.1.0|https://files.townofsilenthill.com/SH2EE/packages/SH2EE_Audio_Enhancement_Pack_2.1.0.zip|6f38961459ca89e7206ea427ee591459c835d88dfb91d4992c6e93525789fc7c
+          credits|1.6.1|https://files.townofsilenthill.com/SH2EE/packages/SH2EE_FMV_Credits_1.6.1.zip|54bf4e380d7c642bf294dade51fb039c927e90db4fd4ffcea2d77bc1ddf09212
+          fmv_pack|1.6.0|https://files.townofsilenthill.com/SH2EE/packages/SH2EE_FMV_Enhancement_Pack_1.6.0.zip|5f43308f6e2612171279fb2d9b9971df9a85c442db9c745354382fd4c76db02f"
+          LIST_URL=https://raw.githubusercontent.com/elishacloud/Silent-Hill-2-Enhancements/master/Resources/webcsv.url
+          : > sh2ee.csv
+          if CSV_URL=$(curl -fsSL --retry 3 "$LIST_URL" | tr -d '\r\n ') && [ -n "$CSV_URL" ] \
+             && curl -fsSL --retry 3 "$CSV_URL" | tr -d '\r' > sh2ee.csv; then :; else
+            : > sh2ee.csv
+            echo "::warning::The Enhanced Edition's download list didn't load: using the packs the port was made with."
+          fi
+          # url sha256 -> packs/<name>, checked; fails (and leaves nothing) if it won't download or is damaged
+          fetch() {
+            local file="packs/$(basename "$1")" got
+            curl -fsSL --retry 3 -o "$file" "$1" || { rm -f "$file"; return 1; }
+            got=$(sha256sum "$file" | cut -d' ' -f1)
+            case "$2" in ""|notused) ;; *) [ "$got" = "$2" ] || { rm -f "$file"; return 1; } ;; esac
+            echo "$file"
+          }
           mkdir -p packs
           for id in $WANT; do
+            IFS='|' read -r _ pver purl psha <<< "$(echo "$PINNED" | sed 's/^ *//' | awk -F'|' -v id="$id" '$1 == id')"
             line=$(awk -F, -v id="$id" 'NR > 1 && $1 == id' sh2ee.csv)
-            [ -n "$line" ] || { echo "::error::The Enhanced Edition's list has no $id pack right now: try again later."; exit 1; }
-            url=$(echo "$line" | cut -d, -f4); sha=$(echo "$line" | cut -d, -f5 | tr 'A-F' 'a-f')
-            file="packs/$(basename "$url")"
-            echo "== $(echo "$line" | cut -d, -f2)"
-            curl -fsSL --retry 3 -o "$file" "$url"
-            got=$(sha256sum "$file" | cut -d' ' -f1)
-            [ -z "$sha" ] || [ "$got" = "$sha" ] || { echo "::error::The $id pack came down damaged: run the build again."; exit 1; }
+            lver=$(echo "$line" | cut -d, -f3); lurl=$(echo "$line" | cut -d, -f4)
+            lsha=$(echo "$line" | cut -d, -f5 | tr 'A-Z' 'a-z')
+            # the pinned file itself, from where the list puts it now if not where it was
+            pin="$pver|$purl|$psha"
+            if [ "$(basename "$lurl")" = "$(basename "$purl")" ]; then
+              [ "$lurl" = "$purl" ] || pin="$pin"$'\n'"$pver|$lurl|$psha"
+              lurl=
+            fi
+            if [ -z "$line" ]; then
+              [ ! -s sh2ee.csv ] || echo "::warning::The Enhanced Edition's list has no $id pack right now: using version $pver."
+            fi
+            # in the order to try: version|url|sha256
+            if [ "$id" = ee_exe ]; then
+              [ -n "$lurl" ] && echo "::warning::The Enhanced Edition has a new exe ($lver). The port needs $pver, so this build uses that one; tell the port's author so it can be updated."
+              try="$pin"; [ -n "$lurl" ] && try="$try"$'\n'"$lver|$lurl|$lsha"
+            else
+              [ -n "$lurl" ] && echo "::notice::Using the Enhanced Edition's newer $id ($lver; the port was tested with $pver)."
+              try="$pin"; [ -n "$lurl" ] && try="$lver|$lurl|$lsha"$'\n'"$try"
+            fi
+            file=
+            while IFS='|' read -r ver url sha; do
+              echo "== $id $ver"
+              file=$(fetch "$url" "$sha") && break
+              file=; echo "::warning::$id $ver didn't download whole from $url."
+            done <<< "$try"
+            [ -n "$file" ] || { echo "::error::The Enhanced Edition's $id pack wouldn't download: run the build again later."; exit 1; }
             "$Z" x -y -ogame "$file" >/dev/null
             rm "$file"
           done
-          [ "$(sha1sum game/sh2pc.exe | cut -d' ' -f1)" = "$EXE_SHA1" ] || { echo "::error::The Enhanced Edition's exe has changed since the port was made: tell the port's author."; exit 1; }
+          [ "$(sha1sum game/sh2pc.exe | cut -d' ' -f1)" = "$EXE_SHA1" ] || { echo "::error::The Enhanced Edition's exe has changed since the port was made, and the one the port needs is no longer offered: tell the port's author."; exit 1; }
           [ -f game/sh2e.ini ] || cp port/docs/sh2e.ini.example game/sh2e.ini
           du -sh game
 
