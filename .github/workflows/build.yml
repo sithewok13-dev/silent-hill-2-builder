@@ -85,11 +85,14 @@ jobs:
           # an archive inside the archive (an .iso in a .zip, say): unpack that too
           inner=$(find in -maxdepth 3 -type f \( -iname '*.iso' -o -iname '*.zip' -o -iname '*.7z' -o -iname '*.rar' \) -size +100M | head -1)
           if [ -n "$inner" ]; then mkdir in2 && "$Z" x -y -oin2 "$inner" >/dev/null && rm -rf in && mv in2 in; fi
-          # the game folder: the one whose data/ has the game's pictures and sounds
+          # the game folder: the one whose data/ has the game's pictures and sounds, in any case
           dir=$(find in -type d -iname data | while read -r d; do
-                  [ -d "$d/pic" ] || [ -d "$d/sound" ] && dirname "$d"; done | head -1)
+                  [ -n "$(find "$d" -mindepth 1 -maxdepth 1 -type d \( -iname pic -o -iname sound \))" ] && dirname "$d"; done | head -1)
           [ -n "$dir" ] || { echo "::error::No Silent Hill 2 game folder in the download (one with a data folder inside). Use your installed PC game's folder, zipped, or the game's ISO."; exit 1; }
           mv "$dir" game && rm -rf in
+          # data/ in lowercase (DATA from a CD, say), where the saves go; the files in it can keep their case: the app
+          # finds those in any case
+          for d in game/*/; do d=${d%/}; [ "$(basename "$d" | tr 'A-Z' 'a-z')" = data ] && [ ! -e game/data ] && mv "$d" game/data; done
           du -sh game
 
       - name: The Enhanced Edition packs (from the Enhanced Edition's own download list)
