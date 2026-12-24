@@ -93,6 +93,9 @@ jobs:
           # data/ in lowercase (DATA from a CD, say), where the saves go; the files in it can keep their case: the app
           # finds those in any case
           for d in game/*/; do d=${d%/}; [ "$(basename "$d" | tr 'A-Z' 'a-z')" = data ] && [ ! -e game/data ] && mv "$d" game/data; done
+          # the game's own exe in another case (SH2PC.EXE): the Enhanced Edition's sh2pc.exe replaces it below, so
+          # it would only be zipped as a second copy
+          for f in game/*; do [ "$f" != game/sh2pc.exe ] && [ "$(basename "$f" | tr 'A-Z' 'a-z')" = sh2pc.exe ] && rm -f "$f"; done
           du -sh game
 
       - name: The Enhanced Edition packs (from the Enhanced Edition's own download list)
